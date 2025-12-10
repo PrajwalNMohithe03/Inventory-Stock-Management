@@ -23,3 +23,29 @@ export const AddProduct = () => {
     </section>
   )
 }
+
+/*import {useNavigate}from 'react-router-dom';
+  import {productform} from '../components/products/productForm';
+  import { useProducts } from '../contexts/Productcontext';
+
+  export const AddProduct = () => {
+    const navigate = useNavigate()
+    const  { addProduct } = useProducts()
+    
+    const handelSubmit = ( values )=> {
+      addProduct( values) 
+      navigate('/products')
+}
+
+      return(
+      <section className="space-y-6">
+      <div>
+      <h2 className= "text-2xl font-semibold text-slate-900">Add product<h2>
+      <p className ="text-sm text-slate-500">
+      uplode details, pricing,quantity, and preview the image before saving.
+      </p>
+      </div>
+      <productionForm onSubmit={handelSubmit} submitLabel="Save product"/>
+      </selection>
+)
+}*/

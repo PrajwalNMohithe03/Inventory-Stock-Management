@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 
 const fieldClass =
-  'w-full rounded-2xl border border-slate-200 bg-white/80 px-4 py-3 text-sm text-slate-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-100'
+  'w-full rounded-md border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 focus:border-[#FFD814] focus:outline-none focus:ring-2 focus:ring-[#FFD814]'
 
 export const PaymentModal = ({
   open,
@@ -19,16 +19,28 @@ export const PaymentModal = ({
     expiry: '',
     cvv: '',
   })
+  const [localItems, setLocalItems] = useState(items)
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setLocalItems(items)
       setFormState({ name: '', card: '', expiry: '', cvv: '' })
     }
-  }, [open])
+  }, [open, items])
+
+  const handleQuantityChange = (itemId, newQuantity) => {
+    const updatedItems = localItems.map((item) =>
+      item.id === itemId ? { ...item, quantity: Math.max(1, newQuantity) } : item
+    )
+    setLocalItems(updatedItems)
+    if (onChangeQuantity && editableQuantity && localItems.length === 1) {
+      onChangeQuantity(newQuantity)
+    }
+  }
 
   const total = useMemo(
-    () => items.reduce((sum, item) => sum + item.price * item.quantity, 0),
-    [items]
+    () => localItems.reduce((sum, item) => sum + item.price * item.quantity, 0),
+    [localItems]
   )
 
   const handleChange = (event) => {
@@ -38,11 +50,12 @@ export const PaymentModal = ({
 
   const handleSubmit = (event) => {
     event.preventDefault()
-    if (!items.length) return
+    if (!localItems.length) return
     onConfirm?.({
       ...formState,
       total,
       mode,
+      items: localItems,
     })
   }
 
@@ -50,128 +63,156 @@ export const PaymentModal = ({
     <AnimatePresence>
       {open && (
         <motion.div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 px-4 py-6"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 px-4 py-6"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) onClose()
+          }}
         >
           <motion.form
             onSubmit={handleSubmit}
             initial={{ scale: 0.95, opacity: 0, y: 20 }}
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.95, opacity: 0, y: -20 }}
-            className="glass w-full max-w-lg rounded-3xl p-6 shadow-card"
+            className="w-full max-w-2xl rounded-lg bg-white p-4 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between">
+            <div className="mb-6 flex items-center justify-between border-b border-gray-200 pb-4">
               <div>
-                <h3 className="text-xl font-semibold text-slate-900">
-                  {mode === 'cart' ? 'Cart payment' : 'Quick buy'}
+                <h3 className="text-2xl font-semibold text-gray-900">
+                  {mode === 'cart' ? 'Checkout' : 'Quick Buy'}
                 </h3>
-                <p className="text-sm text-slate-500">All payments are simulated.</p>
+                <p className="text-sm text-gray-500">Complete your purchase</p>
               </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-full border border-slate-200 px-3 py-1 text-sm font-semibold text-slate-500 hover:bg-slate-100"
+                className="rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50"
               >
-                Close
+                ✕ Close
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 rounded-2xl border border-slate-100 bg-white/70 p-4">
-              {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-3">
+            <div className="mb-6 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+              {localItems.map((item) => (
+                <div key={item.id} className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <img
                     src={item.image}
                     alt={item.name}
-                    className="h-12 w-12 rounded-2xl object-cover"
+                    className="h-20 w-20 rounded object-contain bg-white p-2"
+                    onError={(e) => {
+                      e.target.src = 'https://via.placeholder.com/80x80?text=No+Image'
+                    }}
                   />
-                  <div className="flex-1">
-                    <p className="font-semibold text-slate-900">{item.name}</p>
-                    <p className="text-xs text-slate-500">${item.price.toFixed(2)}</p>
+                  <div className="flex-1 min-w-0">
+                    <p className="font-semibold text-gray-900 truncate">{item.name}</p>
+                    <p className="text-sm text-gray-600">${item.price.toFixed(2)} each</p>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-slate-500">Qty</span>
-                    {editableQuantity && items.length === 1 ? (
+                    <span className="text-sm text-gray-600 whitespace-nowrap">Qty:</span>
+                    {editableQuantity && localItems.length === 1 ? (
                       <input
                         type="number"
                         min={1}
                         value={item.quantity}
-                        onChange={(event) => onChangeQuantity?.(Number(event.target.value))}
-                        className="w-20 rounded-xl border border-slate-200 px-2 py-1 text-sm"
+                        onChange={(event) =>
+                          handleQuantityChange(item.id, Number(event.target.value))
+                        }
+                        className="w-20 rounded border border-gray-300 px-2 py-1 text-sm focus:border-[#FFD814] focus:outline-none"
                       />
                     ) : (
-                      <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-semibold">
+                      <span className="rounded bg-white border border-gray-300 px-3 py-1 text-sm font-semibold whitespace-nowrap">
                         {item.quantity}
                       </span>
                     )}
+                  </div>
+                  <div className="text-right sm:text-left">
+                    <p className="font-semibold text-gray-900 whitespace-nowrap">
+                      ${(item.price * item.quantity).toFixed(2)}
+                    </p>
                   </div>
                 </div>
               ))}
             </div>
 
-            <div className="mt-4 space-y-3">
+            <div className="mb-6 space-y-4">
+              <h4 className="text-lg font-semibold text-gray-900">Payment Information</h4>
               <div>
-                <label className="text-sm font-semibold text-slate-600">Card holder name</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">
+                  Card holder name
+                </label>
                 <input
                   name="name"
                   className={fieldClass}
                   value={formState.name}
                   onChange={handleChange}
+                  placeholder="John Doe"
                   required
                 />
               </div>
               <div>
-                <label className="text-sm font-semibold text-slate-600">Card number</label>
+                <label className="mb-2 block text-sm font-medium text-gray-700">Card number</label>
                 <input
                   name="card"
-                  maxLength={16}
+                  type="text"
+                  maxLength={19}
                   className={fieldClass}
                   value={formState.card}
                   onChange={handleChange}
+                  placeholder="1234 5678 9012 3456"
                   required
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="text-sm font-semibold text-slate-600">Expiry</label>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">
+                    Expiry Date
+                  </label>
                   <input
                     name="expiry"
+                    type="text"
                     placeholder="MM/YY"
-                    maxLength={4}
+                    maxLength={5}
                     className={fieldClass}
                     value={formState.expiry}
                     onChange={handleChange}
                     required
                   />
                 </div>
-                <div> 
-                  <label className="text-sm font-semibold text-slate-600">CVV</label>
+                <div>
+                  <label className="mb-2 block text-sm font-medium text-gray-700">CVV</label>
                   <input
                     name="cvv"
-                    maxLength={3}
+                    type="text"
+                    maxLength={4}
                     className={fieldClass}
                     value={formState.cvv}
                     onChange={handleChange}
+                    placeholder="123"
                     required
                   />
                 </div>
               </div>
             </div>
 
-            <div className="mt-6 flex items-center justify-between">
-              <div>
-                <p className="text-sm text-slate-500">Total to pay</p>
-                <p className="text-2xl font-semibold text-slate-900">
-                  ${total.toFixed(2)}
-                </p>
+            <div className="border-t border-gray-200 pt-6">
+              <div className="mb-6 flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-gray-600">Subtotal</p>
+                  <p className="text-3xl font-bold text-gray-900">${total.toFixed(2)}</p>
+                </div>
               </div>
               <button
                 type="submit"
-                className="rounded-full bg-brand-600 px-6 py-3 text-sm font-semibold text-white shadow-lg hover:bg-brand-700"
+                className="w-full rounded-md bg-[#FFA41C] px-6 py-4 text-base font-semibold text-white shadow-sm hover:bg-[#FA8900]"
               >
-                Pay now
+                Complete Purchase
               </button>
+              <p className="mt-3 text-center text-xs text-gray-500">
+                This is a demo. No actual payment will be processed.
+              </p>
             </div>
           </motion.form>
         </motion.div>

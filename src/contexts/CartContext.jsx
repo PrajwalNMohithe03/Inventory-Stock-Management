@@ -23,10 +23,10 @@ const persistCart = (items) => {
 }
 export const CartProvider = ({ children }) => {
   const notify = useNotifications()
-  const [items, setItem] = useState(() => loadCart())
+  const [items, setItems] = useState(() => loadCart())
 
   const updateItems = (updater) => {
-    setItem((current) =>{
+    setItems((current) => {
       const next = typeof updater === 'function' ? updater(current) : updater
       persistCart(next)
       return next

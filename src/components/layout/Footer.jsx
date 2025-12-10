@@ -3,7 +3,7 @@ export const Footer = () => (
     <p>
       © {new Date().getFullYear()}  StockManagment © 2025 | Your On-Demand product Partner  
                 <a href="mailto:hello@hourlyrecruit.com"><b> hello@StockManagment.com </b></a> |
-                +91-XXXXXXXXXX
+                +91-9898989898
     </p>
     
             <div className="footer-icons">

@@ -19,6 +19,28 @@ export const ProductList = () => {
   const [paymentOpen, setPaymentOpen] = useState(false)
   const [paymentMode, setPaymentMode] = useState('single')
   const [purchaseItem, setPurchaseItem] = useState(null)
+  const [sortBy, setSortBy] = useState('featured')
+  const [filterCategory, setFilterCategory] = useState('all')
+
+  const categories = ['all', ...new Set(products.map((p) => p.category))]
+
+  const filteredProducts = products.filter(
+    (p) => filterCategory === 'all' || p.category === filterCategory
+  )
+  
+
+  const sortedProducts = [...filteredProducts].sort((a, b) => {
+    switch (sortBy) {
+      case 'price-low':
+        return a.price - b.price
+      case 'price-high':
+        return b.price - a.price
+      case 'rating':
+        return (b.rating || 0) - (a.rating || 0)
+      default:
+        return 0
+    }
+  })
 
   const handleDelete = () => {
     if (selectedProduct) {
@@ -76,13 +98,12 @@ export const ProductList = () => {
     setPurchaseItem((prev) => (prev ? { ...prev, quantity: safeQuantity } : prev))
   }
 
-  const handlePaymentConfirm = () => {
-    const targets =
-      paymentMode === 'cart'
-        ? cartItems
-        : purchaseItem
-          ? [purchaseItem]
-          : []
+  const handlePaymentConfirm = (data) => {
+    const targets = data?.items || (paymentMode === 'cart'
+      ? cartItems
+      : purchaseItem
+        ? [purchaseItem]
+        : [])
 
     if (!targets.length) return
 
@@ -120,110 +141,148 @@ export const ProductList = () => {
         : []
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-semibold text-slate-900">Product catalog</h2>
-          <p className="text-sm text-slate-500">See everything available across the network.</p>
+    <div className="bg-gray-100 py-4">
+      <div className="mx-auto max-w-7xl px-4">
+        {/* Header */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-semibold text-gray-900">Products</h1>
+            <p className="text-sm text-gray-600">
+              {sortedProducts.length} {sortedProducts.length === 1 ? 'product' : 'products'} found
+            </p>
+          </div>
+          {user?.role === 'Admin' && (
+            <Link
+              to="/products/add"
+              className="rounded-md bg-[#FFD814] px-4 py-2 text-sm font-semibold text-gray-900 shadow-sm hover:bg-[#F7CA00]"
+            >
+              Add Product
+            </Link>
+          )}
         </div>
-        {user?.role === 'Admin' && (
-          <Link
-            to="/products/add"
-            className="rounded-full bg-brand-600 px-5 py-2 text-sm font-semibold text-white shadow hover:bg-brand-700"
-          >
-            Add new
-          </Link>
+
+        {/* Filters and Sort */}
+        <div className="mb-6 flex flex-wrap items-center gap-4 rounded-lg bg-white p-4">
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium text-gray-700">Category:</label>
+            <select
+              value={filterCategory}
+              onChange={(e) => setFilterCategory(e.target.value)}
+              className="rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-[#FFD814] focus:outline-none focus:ring-1 focus:ring-[#FFD814]"
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium text-gray-700">Sort by:</label>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="rounded border border-gray-300 px-3 py-1.5 text-sm focus:border-[#FFD814] focus:outline-none focus:ring-1 focus:ring-[#FFD814]"
+            >
+              <option value="featured">Featured</option>
+              <option value="price-low">Price: Low to High</option>
+              <option value="price-high">Price: High to Low</option>
+              <option value="rating">Highest Rated</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Cart Summary for Customers */}
+        {user?.role === 'Customer' && <CartSummary onCheckout={handleCartCheckout} />}
+
+        {/* Product Grid */}
+        <motion.div
+          layout
+          className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
+        >
+          {sortedProducts.map((product) => {
+            const actions = []
+            const soldOut = product.quantity <= 0
+
+            if (user?.role === 'Admin') {
+              actions.push(
+                <Link
+                  key="edit"
+                  to={`/products/${product.id}/edit`}
+                  className="w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-center text-xs font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Edit
+                </Link>
+              )
+              actions.push(
+                <button
+                  key="delete"
+                  type="button"
+                  onClick={() => setSelectedProduct(product)}
+                  className="w-full rounded-md border border-red-300 bg-white px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                >
+                  Delete
+                </button>
+              )
+            }
+
+            if (user?.role === 'Customer' || !user) {
+              actions.push(
+                <button
+                  key="cart"
+                  type="button"
+                  disabled={soldOut}
+                  onClick={() => handleAddToCart(product)}
+                  className="w-full rounded-md border border-[#D5D9D9] bg-[#FFD814] px-3 py-2 text-xs font-medium text-gray-900 shadow-sm hover:bg-[#F7CA00] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Add to Cart
+                </button>
+              )
+              actions.push(
+                <button
+                  key="buy"
+                  type="button"
+                  disabled={soldOut}
+                  onClick={() => handleBuyNow(product)}
+                  className="w-full rounded-md bg-[#FFA41C] px-3 py-2 text-xs font-medium text-white shadow-sm hover:bg-[#FA8900] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Buy Now
+                </button>
+              )
+            }
+
+            return <ProductCard key={product.id} product={product} actions={actions} />
+          })}
+        </motion.div>
+
+        {sortedProducts.length === 0 && (
+          <div className="rounded-lg bg-white p-12 text-center">
+            <p className="text-lg text-gray-600">No products found</p>
+          </div>
         )}
+
+        <ConfirmModal
+          open={Boolean(selectedProduct)}
+          title="Delete product?"
+          message={`Are you sure you want to delete ${selectedProduct?.name}? This cannot be undone.`}
+          confirmLabel="Yes, delete"
+          onConfirm={handleDelete}
+          onClose={() => setSelectedProduct(null)}
+        />
+
+        <PaymentModal
+          open={paymentOpen}
+          items={modalItems}
+          mode={paymentMode}
+          editableQuantity={paymentMode === 'single'}
+          onChangeQuantity={handleQuantityChange}
+          onClose={() => {
+            setPaymentOpen(false)
+            setPurchaseItem(null)
+          }}
+          onConfirm={handlePaymentConfirm}
+        />
       </div>
-
-      {user?.role === 'Customer' && <CartSummary onCheckout={handleCartCheckout} />}
-
-      <motion.div layout className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-        {products.map((product) => {
-          const actions = []
-          const soldOut = product.quantity <= 0
-
-          if (user?.role === 'Admin') {
-            actions.push(
-              <Link
-                key="edit"
-                to={`/products/${product.id}/edit`}
-                className="rounded-full border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
-              >
-                Edit
-              </Link>
-            )
-            actions.push(
-              <button
-                key="delete"
-                type="button"
-                onClick={() => setSelectedProduct(product)}
-                className="rounded-full border border-rose-200 px-4 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
-              >
-                Delete
-              </button>
-            )
-          }
-
-          if (user?.role === 'Customer') {
-            actions.push(
-              <button
-                key="cart"
-                type="button"
-                disabled={soldOut}
-                onClick={() => handleAddToCart(product)}
-                className={`rounded-full border px-4 py-2 text-xs font-semibold transition ${
-                  soldOut
-                    ? 'cursor-not-allowed border-slate-100 text-slate-400'
-                    : 'border-slate-200 text-slate-600 hover:bg-slate-100'
-                }`}
-              >
-                Add to cart
-              </button>
-            )
-            actions.push(
-              <button
-                key="buy"
-                type="button"
-                disabled={soldOut}
-                onClick={() => handleBuyNow(product)}
-                className={`rounded-full px-4 py-2 text-xs font-semibold text-white shadow transition ${
-                  soldOut
-                    ? 'cursor-not-allowed bg-slate-300'
-                    : 'bg-brand-600 hover:bg-brand-700'
-                }`}
-              >
-                Buy now
-              </button>
-            )
-          }
-
-          return <ProductCard key={product.id} product={product} actions={actions} />
-        })}
-      </motion.div>
-
-      <ConfirmModal
-        open={Boolean(selectedProduct)}
-        title="Delete product?"
-        message={`Are you sure you want to delete ${selectedProduct?.name}? This cannot be undone.`}
-        confirmLabel="Yes, delete"
-        onConfirm={handleDelete}
-        onClose={() => setSelectedProduct(null)}
-      />
-
-      <PaymentModal
-        open={paymentOpen}
-        items={modalItems}
-        mode={paymentMode}
-        editableQuantity={paymentMode === 'single'}
-        onChangeQuantity={handleQuantityChange}
-        onClose={() => {
-          setPaymentOpen(false)
-          setPurchaseItem(null)
-        }}
-        onConfirm={handlePaymentConfirm}
-      />
-    </section>
+    </div>
   )
 }
-
